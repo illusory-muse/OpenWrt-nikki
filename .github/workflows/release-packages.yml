@@ -34,8 +34,9 @@ jobs:
           ref: ${{ steps.pin.outputs.commit }}
           path: concord-src
 
-      - name: cache cargo, rustup and musl-cross
-        uses: actions/cache@v4
+      - name: restore cargo, rustup and musl-cross cache
+        id: core-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -48,12 +49,25 @@ jobs:
           restore-keys: |
             concord-core-${{ steps.pin.outputs.commit }}-
             concord-core-
-          # save even if a later step fails, so one full core compile
-          # is never repeated just because smoke/packaging broke
-          save-always: true
 
       - name: build core from source
         run: .github/ci/build-core.sh concord-src concord/files/concord
+
+      # Save the cache explicitly right after compiling, before the
+      # qemu smoke test: a full core compile is slow, and a smoke
+      # failure must not throw the compiled cache away.
+      - name: save cargo, rustup and musl-cross cache
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains
+            ~/.rustup/update-hashes
+            ~/.cache/concord-musl-cross
+            concord-src/target
+          key: concord-core-${{ steps.pin.outputs.commit }}-${{ hashFiles('concord-src/Cargo.lock') }}
 
       - name: smoke core under qemu
         run: |
