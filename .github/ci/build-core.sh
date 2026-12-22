@@ -40,8 +40,10 @@ export CONCORD_EASYTIER_SHA256=
 export GO=concord-no-go-toolchain
 unset CONCORD_TSNET_REQUIRED CONCORD_DIST_RELEASE || true
 
-rustup target add "$TARGET"
+# cd first: concord's rust-toolchain.toml pins the toolchain, and the
+# target must be added to that toolchain, not the runner default.
 cd "$SRC"
+rustup target add "$TARGET"
 cargo build --release --locked -p concord-desktop --target "$TARGET" --features jemalloc
 mkdir -p "$(dirname "$OUT")"
 cp "target/$TARGET/release/concord" "$OUT"
