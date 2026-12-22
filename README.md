@@ -63,6 +63,11 @@ apk add luci-i18n-nikki-zh-cn
 wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/install.sh | ash
 ```
 
+> Note: A only works while the feed is signed (the repository's signing
+> secrets are configured). Without signing secrets the feed is
+> published unsigned, which default opkg (`check_signature`) and apk
+> reject; use B, which installs the unsigned packages directly.
+
 ## Uninstall & Reset
 
 ```shell
@@ -72,6 +77,13 @@ wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/
 ## How To Use
 
 See [Wiki](https://github.com/nikkinikki-org/OpenWrt-nikki/wiki)
+
+### Dashboard
+
+concord serves a dashboard from disk but never downloads one. "Open
+Dashboard" reads `/etc/nikki/run/ui`; unpack a dashboard's static build
+(e.g. zashboard or metacubexd) there, or into
+`/etc/nikki/run/ui/<name>/` when UI Name is set to `<name>`.
 
 ## How does it work
 
