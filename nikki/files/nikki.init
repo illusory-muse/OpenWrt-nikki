@@ -36,13 +36,15 @@ boot() {
 # profile is rejected at apply time (e.g. external-ui, external-ui-name
 # or a provider path outside the home directory, or a bad route set).
 # concord -t does not check those, so verify the start in the core log.
+# Only the fallback message is fatal: a slow start (large profile, geo
+# data, weak CPU) just warns so slow routers are not killed by mistake.
 check_core_started() {
 	local offset; offset=0
 	if [ -f "$TEMP_DIR/core.log.offset" ]; then
 		offset=$(cat "$TEMP_DIR/core.log.offset" 2>/dev/null)
 	fi
 	local waited; waited=0
-	while [ "$waited" -lt 10 ]; do
+	while [ "$waited" -lt 30 ]; do
 		local new_log; new_log=$(tail -c "+$((offset + 1))" "$CORE_LOG_PATH" 2>/dev/null)
 		if printf '%s\n' "$new_log" | grep -q "falling back to the built-in default"; then
 			local reason; reason=$(printf '%s\n' "$new_log" | grep -m 1 "config apply failed" | sed 's/^\[ERROR\] //')
@@ -56,8 +58,8 @@ check_core_started() {
 		sleep 1
 		waited=$((waited + 1))
 	done
-	log "Core" "Core did not report started within 10 seconds."
-	return 1
+	log "Core" "Warning: core did not report started within 30 seconds."
+	return 0
 }
 
 start_service() {
