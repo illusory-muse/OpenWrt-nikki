@@ -10,6 +10,8 @@ jobs:
   core:
     name: concord core (self-compiled)
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pin.outputs.version }}
     steps:
       - name: checkout
         uses: actions/checkout@v6
@@ -46,9 +48,10 @@ jobs:
       - name: build core from source
         run: .github/ci/build-core.sh concord-src concord/files/concord
 
-      # Save the cache explicitly right after compiling, before the
-      # qemu smoke test: a full core compile is slow, and a smoke
-      # failure must not throw the compiled cache away.
+      # Save the cache immediately after compiling. Nothing that can
+      # fail sits between the compile and this save, and verification
+      # lives in its own job, so a packaging failure can never
+      # throw away a full core compile again.
       - name: save cargo, rustup and musl-cross cache
         if: steps.core-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -62,14 +65,8 @@ jobs:
             concord-src/target
           key: concord-core-${{ steps.pin.outputs.commit }}-${{ hashFiles('concord-src/Cargo.lock') }}
 
-      - name: smoke core under qemu
-        env:
-          DEBIAN_FRONTEND: noninteractive
-          NEEDRESTART_MODE: a
-        run: |
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a NEEDRESTART_SUSPEND=1 apt-get install -qq -y qemu-user
-          .github/ci/smoke-core.sh concord/files/concord
+      - name: static check core
+        run: .github/ci/check-core.sh concord/files/concord
 
       - name: upload core
         uses: actions/upload-artifact@v7
