@@ -63,9 +63,12 @@ jobs:
           key: concord-core-${{ steps.pin.outputs.commit }}-${{ hashFiles('concord-src/Cargo.lock') }}
 
       - name: smoke core under qemu
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          NEEDRESTART_MODE: a
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -qq -y qemu-user
+          sudo -E apt-get install -qq -y qemu-user
           .github/ci/smoke-core.sh concord/files/concord
 
       - name: upload core
