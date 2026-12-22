@@ -9,6 +9,53 @@ import { uci_bool, uci_int, uci_array, trim_all } from '/etc/nikki/ucode/include
 const uci = cursor();
 const ubus = connect();
 
+// concord refuses a profile whose external-ui is outside its home
+// (/etc/nikki/run) or whose external-ui-name escapes the UI directory,
+// and then keeps running with its refuse-all default profile. Only pass
+// values that stay inside, and never serve the home directory itself.
+function safe_home_path(value) {
+	if (value == null) {
+		return null;
+	}
+	value = trim(value);
+	if (length(value) == 0) {
+		return null;
+	}
+	let relative = value;
+	if (substr(value, 0, 1) == '/') {
+		if (substr(value, 0, length('/etc/nikki/run/')) != '/etc/nikki/run/') {
+			return null;
+		}
+		relative = substr(value, length('/etc/nikki/run/'));
+	}
+	let normal = false;
+	for (let part in split(relative, '/')) {
+		if (part == '..') {
+			return null;
+		}
+		if (part != '' && part != '.') {
+			normal = true;
+		}
+	}
+	return normal ? value : null;
+}
+
+function safe_local_name(value) {
+	if (value == null) {
+		return null;
+	}
+	value = trim(value);
+	if (length(value) == 0 || substr(value, 0, 1) == '/') {
+		return null;
+	}
+	for (let part in split(value, '/')) {
+		if (part == '..') {
+			return null;
+		}
+	}
+	return value;
+}
+
 const config = {};
 
 const outbound_interface = uci.get('nikki', 'mixin', 'outbound_interface');
@@ -27,10 +74,13 @@ config['keep-alive-idle'] = uci_int(uci.get('nikki', 'mixin', 'tcp_keep_alive_id
 config['keep-alive-interval'] = uci_int(uci.get('nikki', 'mixin', 'tcp_keep_alive_interval'));
 
 // concord serves a dashboard already on disk but never downloads one
-// (no external-ui-url) and has no controller-TLS listener, so those
-// keys are not emitted; emitting them would break the dashboard.
-config['external-ui'] = uci.get('nikki', 'mixin', 'ui_path');
-config['external-ui-name'] = uci.get('nikki', 'mixin', 'ui_name');
+// and has no controller-TLS listener; external-ui-url,
+// external-controller-tls and tls are stripped in nikki.init (concord
+// only notes them at info level). ui_path and ui_name are filtered so a
+// value outside the home directory cannot make concord reject the whole
+// profile and fall back to its refuse-all default.
+config['external-ui'] = safe_home_path(uci.get('nikki', 'mixin', 'ui_path'));
+config['external-ui-name'] = safe_local_name(uci.get('nikki', 'mixin', 'ui_name'));
 config['external-controller'] = uci.get('nikki', 'mixin', 'api_listen');
 config['secret'] = uci.get('nikki', 'mixin', 'api_secret');
 
@@ -54,7 +104,7 @@ if (uci_bool(uci.get('nikki', 'mixin', 'authentication'))) {
 config['tun'] = {};
 config['tun']['enable'] = uci_bool(uci.get('nikki', 'mixin', 'tun_enabled'));
 config['tun']['device'] = uci.get('nikki', 'mixin', 'tun_device');
-config['tun']['stack'] = uci.get('nikki', 'mixin', 'tun_stack');
+// 'stack' is not emitted: concord has a single TUN stack
 config['tun']['mtu'] = uci_int(uci.get('nikki', 'mixin', 'tun_mtu'));
 config['tun']['gso'] = uci_bool(uci.get('nikki', 'mixin', 'tun_gso'));
 config['tun']['gso-max-size'] = uci_int(uci.get('nikki', 'mixin', 'tun_gso_max_size'));
@@ -194,13 +244,11 @@ if (uci_bool(uci.get('nikki', 'mixin', 'rule'))) {
 	})
 }
 
-const geoip_format = uci.get('nikki', 'mixin', 'geoip_format');
-config['geodata-mode'] = geoip_format == null ? null : geoip_format == 'dat';
-config['geodata-loader'] = uci.get('nikki', 'mixin', 'geodata_loader');
+// concord reads GEOIP from the mmdb only; geodata-mode, geodata-loader
+// and geox-url.geoip (GeoIP.dat) are ignored, so they are not emitted
 config['geox-url'] = {};
 config['geox-url']['geosite'] = uci.get('nikki', 'mixin', 'geosite_url');
 config['geox-url']['mmdb'] = uci.get('nikki', 'mixin', 'geoip_mmdb_url');
-config['geox-url']['geoip'] = uci.get('nikki', 'mixin', 'geoip_dat_url');
 config['geox-url']['asn'] = uci.get('nikki', 'mixin', 'geoip_asn_url');
 config['geo-auto-update'] = uci_bool(uci.get('nikki', 'mixin', 'geox_auto_update'));
 config['geo-update-interval'] = uci_int(uci.get('nikki', 'mixin', 'geox_update_interval'));
