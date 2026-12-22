@@ -12,9 +12,9 @@ include $(INCLUDE_DIR)/package.mk
 define Package/nikki
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=Transparent Proxy with Mihomo on OpenWrt.
+  TITLE:=Transparent Proxy with Concord on OpenWrt.
   URL:=https://github.com/nikkinikki-org
-  DEPENDS:=+ca-bundle +curl +yq firewall4 +ip-full +kmod-inet-diag +kmod-nft-socket +kmod-nft-tproxy +kmod-tun +kmod-dummy +mihomo
+  DEPENDS:=+ca-bundle +curl +yq firewall4 +ip-full +kmod-inet-diag +kmod-nft-socket +kmod-nft-tproxy +kmod-tun +kmod-dummy +concord
 endef
 
 define Package/nikki/conffiles

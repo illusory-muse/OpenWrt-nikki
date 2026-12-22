@@ -7,12 +7,12 @@ if [ -x "/bin/opkg" ]; then
 	opkg list-installed luci-i18n-nikki-* | cut -d ' ' -f 1 | xargs opkg remove
 	opkg remove luci-app-nikki
 	opkg remove nikki
-	opkg remove mihomo-meta mihomo-alpha
+	opkg remove concord
 elif [ -x "/usr/bin/apk" ]; then
 	apk list --installed --manifest luci-i18n-nikki-* | cut -d ' ' -f 1 | xargs apk del
 	apk del luci-app-nikki
 	apk del nikki
-	apk del mihomo-meta mihomo-alpha
+	apk del concord
 fi
 # remove config
 rm -f /etc/config/nikki
@@ -27,7 +27,7 @@ if [ -x "/bin/opkg" ]; then
 	if grep -q nikki /etc/opkg/customfeeds.conf; then
 		sed -i '/nikki/d' /etc/opkg/customfeeds.conf
 	fi
-	wget -O "nikki.pub" "https://nikkinikki.pages.dev/key-build.pub"
+	wget -q -O "nikki.pub" "https://illusory-muse.github.io/OpenWrt-nikki/key-build.pub" || true
 	opkg-key remove nikki.pub
 	rm -f nikki.pub
 elif [ -x "/usr/bin/apk" ]; then

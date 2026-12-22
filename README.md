@@ -4,7 +4,19 @@ English | [中文](README.zh.md)
 
 # Nikki
 
-Transparent Proxy with Mihomo on OpenWrt.
+Transparent Proxy with Concord on OpenWrt.
+
+> This is the `concord` branch of a fork of
+> [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki):
+> the Mihomo core is replaced by [concord](https://github.com/concord-net/concord),
+> a Rust core reading the same profiles, compiled from pinned source
+> by this repository's CI (never the official prebuilt binary),
+> without the EasyTier/Tailscale plugins. `main` tracks upstream
+> unchanged; every difference is listed in
+> [docs/upstream-divergence.md](docs/upstream-divergence.md).
+> Packages are built for arm64 OpenWrt routers
+> (`aarch64_cortex-a53`/`a72`/`a76`/`aarch64_generic` ×
+> 24.10/25.12/SNAPSHOT).
 
 ## Prerequisites
 
@@ -28,7 +40,7 @@ Transparent Proxy with Mihomo on OpenWrt.
 
 ```shell
 # only needs to be run once
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/feed.sh | ash
+wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/feed.sh | ash
 ```
 
 2. Install
@@ -48,13 +60,13 @@ apk add luci-i18n-nikki-zh-cn
 ### B. Install From Release
 
 ```shell
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/install.sh | ash
+wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/install.sh | ash
 ```
 
 ## Uninstall & Reset
 
 ```shell
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/uninstall.sh | ash
+wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/uninstall.sh | ash
 ```
 
 ## How To Use
@@ -64,7 +76,7 @@ See [Wiki](https://github.com/nikkinikki-org/OpenWrt-nikki/wiki)
 ## How does it work
 
 1. Mixin and Update profile.
-2. Run mihomo.
+2. Run concord.
 3. Set scheduled restart.
 4. Set ip rule/route
 5. Generate nftables and apply it.
@@ -75,7 +87,7 @@ Note that the steps above may change base on config.
 
 ```shell
 # add feed
-echo "src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main" >> "feeds.conf.default"
+echo "src-git nikki https://github.com/illusory-muse/OpenWrt-nikki.git;concord" >> "feeds.conf.default"
 # update & install feeds
 ./scripts/feeds update -a
 ./scripts/feeds install -a
@@ -84,6 +96,15 @@ make package/luci-app-nikki/compile
 ```
 
 The package files will be found under `bin/packages/your_architecture/nikki`.
+
+The `concord` core package does not compile Rust inside the SDK
+(OpenWrt's `rust/host` is older than concord requires). It uses
+`concord/files/concord` if present — CI injects the binary it just
+compiled from the pinned source there — and otherwise downloads the
+same self-compiled build from this repository's
+`concord-core-v<version>` release. To reproduce the core build
+yourself: check out concord at the commit pinned in
+`concord/Makefile` and run `.github/ci/build-core.sh <src> <out>`.
 
 ## Dependencies
 

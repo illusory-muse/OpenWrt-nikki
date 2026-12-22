@@ -2,66 +2,98 @@ name: build-packages
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - concord
 
 jobs:
+  core:
+    name: concord core (self-compiled)
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+
+      - name: read concord pin
+        id: pin
+        run: |
+          echo "version=$(grep '^CONCORD_VERSION:=' concord/Makefile | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(grep '^CONCORD_COMMIT:=' concord/Makefile | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: checkout concord source
+        uses: actions/checkout@v6
+        with:
+          repository: concord-net/concord
+          ref: ${{ steps.pin.outputs.commit }}
+          path: concord-src
+
+      - name: cache cargo, rustup and musl-cross
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains
+            ~/.rustup/update-hashes
+            ~/.cache/concord-musl-cross
+            concord-src/target
+          key: concord-core-${{ steps.pin.outputs.commit }}-${{ hashFiles('concord-src/Cargo.lock') }}
+          restore-keys: |
+            concord-core-${{ steps.pin.outputs.commit }}-
+            concord-core-
+
+      - name: build core from source
+        run: .github/ci/build-core.sh concord-src concord/files/concord
+
+      - name: smoke core under qemu
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y qemu-user-static
+          .github/ci/smoke-core.sh concord/files/concord
+
+      - name: upload core
+        uses: actions/upload-artifact@v7
+        with:
+          name: concord-core
+          path: concord/files/concord
+
   build:
     name: ${{ matrix.arch }}-${{ matrix.branch }} build
+    needs: core
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         arch:
-          - arm_cortex-a5_vfpv4
-          - arm_cortex-a7_neon-vfpv4
-          - arm_cortex-a8_vfpv3
-          - arm_cortex-a9
-          - arm_cortex-a9_vfpv3-d16
-          - arm_cortex-a9_neon
-          - arm_cortex-a15_neon-vfpv4
           - aarch64_cortex-a53
           - aarch64_cortex-a72
           - aarch64_cortex-a76
           - aarch64_generic
-          - mips_24kc
-          - mips_4kec
-          - mips_mips32
-          - mipsel_24kc
-          - mipsel_24kc_24kf
-          - mipsel_74kc
-          - mipsel_mips32
-          - mips64_octeonplus
-          - riscv64_riscv64
-          - riscv64_generic
-          - loongarch64_generic
-          - i386_pentium4
-          - x86_64
         branch:
           - openwrt-24.10
           - openwrt-25.12
           - SNAPSHOT
-        exclude:
-          - arch: mips_4kec
-            branch: openwrt-25.12
-          - arch: mips_4kec
-            branch: SNAPSHOT
-          - arch: riscv64_riscv64
-            branch: openwrt-25.12
-          - arch: riscv64_riscv64
-            branch: SNAPSHOT
-          - arch: riscv64_generic
-            branch: openwrt-24.10
 
     steps:
       - name: checkout
         uses: actions/checkout@v6
+
+      - name: download core
+        uses: actions/download-artifact@v8
+        with:
+          name: concord-core
+          path: concord/files
 
       - name: build
         uses: openwrt/gh-action-sdk@main
         env:
           ARCH: ${{ matrix.arch }}-${{ matrix.branch }}
           FEEDNAME: nikki
-          PACKAGES: mihomo-alpha mihomo-meta nikki luci-app-nikki
+          PACKAGES: concord nikki luci-app-nikki
           NO_REFRESH_CHECK: true
+
+      - name: list packages
+        run: ls -l bin/packages/${{ matrix.arch }}/nikki
 
       - name: upload
         uses: actions/upload-artifact@v7

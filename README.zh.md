@@ -4,7 +4,7 @@
 
 # Nikki
 
-在 OpenWrt 上使用 Mihomo 进行透明代理。
+在 OpenWrt 上使用 Concord 进行透明代理。
 
 ## 环境要求
 
@@ -28,7 +28,7 @@
 
 ```shell
 # 只需运行一次
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/feed.sh | ash
+wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/feed.sh | ash
 ```
 
 2. 安装
@@ -48,13 +48,13 @@ apk add luci-i18n-nikki-zh-cn
 ### B. 从发行版安装
 
 ```shell
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/install.sh | ash
+wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/install.sh | ash
 ```
 
 ## 卸载并重置
 
 ```shell
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/uninstall.sh | ash
+wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/uninstall.sh | ash
 ```
 
 ## 如何使用
@@ -64,7 +64,7 @@ wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/un
 ## 如何工作
 
 1. 混入并更新配置文件。
-2. 启动 Mihomo。
+2. 启动 Concord。
 3. 设置定时重启。
 4. 配置 IP 规则/路由。
 5. 生成防火墙配置并应用。
@@ -75,7 +75,7 @@ wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/un
 
 ```shell
 # 添加源
-echo "src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main" >> "feeds.conf.default"
+echo "src-git nikki https://github.com/illusory-muse/OpenWrt-nikki.git;concord" >> "feeds.conf.default"
 # 更新并安装源
 ./scripts/feeds update -a
 ./scripts/feeds install -a

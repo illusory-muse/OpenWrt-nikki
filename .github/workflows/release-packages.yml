@@ -6,65 +6,118 @@ on:
     tags:
       - v*
 
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
 jobs:
+  core:
+    name: concord core (self-compiled)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pin.outputs.version }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+
+      - name: read concord pin
+        id: pin
+        run: |
+          echo "version=$(grep '^CONCORD_VERSION:=' concord/Makefile | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(grep '^CONCORD_COMMIT:=' concord/Makefile | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: checkout concord source
+        uses: actions/checkout@v6
+        with:
+          repository: concord-net/concord
+          ref: ${{ steps.pin.outputs.commit }}
+          path: concord-src
+
+      - name: cache cargo, rustup and musl-cross
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains
+            ~/.rustup/update-hashes
+            ~/.cache/concord-musl-cross
+            concord-src/target
+          key: concord-core-${{ steps.pin.outputs.commit }}-${{ hashFiles('concord-src/Cargo.lock') }}
+          restore-keys: |
+            concord-core-${{ steps.pin.outputs.commit }}-
+            concord-core-
+
+      - name: build core from source
+        run: .github/ci/build-core.sh concord-src concord/files/concord
+
+      - name: smoke core under qemu
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y qemu-user-static
+          .github/ci/smoke-core.sh concord/files/concord
+
+      - name: pack core tarball
+        run: |
+          tar -c -z -f concord-0.1.1-aarch64-unknown-linux-musl.tar.gz -C concord/files concord
+          sha256sum concord-0.1.1-aarch64-unknown-linux-musl.tar.gz concord/files/concord > SHA256SUMS
+          cat SHA256SUMS
+
+      # The core tarball is published under its own tag so the concord
+      # package Makefile can fetch exactly this self-compiled build
+      # when a firmware builder compiles the feed without CI injecting
+      # the binary.
+      - if: github.event_name == 'push' && startsWith(github.ref_name, 'v')
+        name: release core tarball
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: concord-core-v${{ steps.pin.outputs.version }}
+          name: concord core ${{ steps.pin.outputs.version }} (self-compiled)
+          files: |
+            concord-0.1.1-aarch64-unknown-linux-musl.tar.gz
+            SHA256SUMS
+
+      - name: upload core
+        uses: actions/upload-artifact@v7
+        with:
+          name: concord-core
+          path: concord/files/concord
+
   release:
     name: ${{ matrix.arch }}-${{ matrix.branch }} release
+    needs: core
     runs-on: ubuntu-latest
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         arch:
-          - arm_cortex-a5_vfpv4
-          - arm_cortex-a7_neon-vfpv4
-          - arm_cortex-a8_vfpv3
-          - arm_cortex-a9
-          - arm_cortex-a9_vfpv3-d16
-          - arm_cortex-a9_neon
-          - arm_cortex-a15_neon-vfpv4
           - aarch64_cortex-a53
           - aarch64_cortex-a72
           - aarch64_cortex-a76
           - aarch64_generic
-          - mips_24kc
-          - mips_4kec
-          - mips_mips32
-          - mipsel_24kc
-          - mipsel_24kc_24kf
-          - mipsel_74kc
-          - mipsel_mips32
-          - mips64_octeonplus
-          - riscv64_riscv64
-          - riscv64_generic
-          - loongarch64_generic
-          - i386_pentium4
-          - x86_64
         branch:
           - openwrt-24.10
           - openwrt-25.12
           - SNAPSHOT
-        exclude:
-          - arch: mips_4kec
-            branch: openwrt-25.12
-          - arch: mips_4kec
-            branch: SNAPSHOT
-          - arch: riscv64_riscv64
-            branch: openwrt-25.12
-          - arch: riscv64_riscv64
-            branch: SNAPSHOT
-          - arch: riscv64_generic
-            branch: openwrt-24.10
 
     steps:
       - name: checkout
         uses: actions/checkout@v6
+
+      - name: download core
+        uses: actions/download-artifact@v8
+        with:
+          name: concord-core
+          path: concord/files
 
       - name: build
         uses: openwrt/gh-action-sdk@main
         env:
           ARCH: ${{ matrix.arch }}-${{ matrix.branch }}
           FEEDNAME: nikki
-          PACKAGES: mihomo-alpha mihomo-meta nikki luci-app-nikki
+          PACKAGES: concord nikki luci-app-nikki
           INDEX: 1
           KEY_BUILD: ${{ secrets.KEY_BUILD }}
           PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
@@ -72,6 +125,7 @@ jobs:
 
       - name: compress
         run: |
+          ls -l bin/packages/${{ matrix.arch }}/nikki
           tar -c -z -f nikki_${{ matrix.arch }}-${{ matrix.branch }}.tar.gz -C bin/packages/${{ matrix.arch }}/nikki .
           mkdir -p public/${{ matrix.branch }}/${{ matrix.arch }}
           mv bin/packages/${{ matrix.arch }}/nikki public/${{ matrix.branch }}/${{ matrix.arch }}
@@ -94,6 +148,9 @@ jobs:
     needs: release
     name: feed
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: download
@@ -101,21 +158,34 @@ jobs:
         with:
           pattern: feed_nikki_*
           merge-multiple: true
-      
+
       - name: uncompress
         run: |
           for file in feed_nikki_*.tar.gz; do tar -x -z -f "$file"; done
-      
-      - name: prepare
-        run: |
-          echo "${{ secrets.KEY_BUILD_PUB }}" > public/key-build.pub
-          echo "${{ secrets.PUBLIC_KEY }}" > public/public-key.pem
-          tree --dirsfirst --sort name -P '*.apk|*.ipk' --prune --noreport -H "" -T "Nikki's Feed" --charset utf-8 -o public/index.html public
-          sed -i '/<p class="VERSION">/,/<\/p>/d' public/index.html
 
-      - name: feed
-        uses: cloudflare/wrangler-action@v3
+      # Signing keys and the old Cloudflare Pages deploy are optional:
+      # without the secrets the feed is published unsigned on GitHub
+      # Pages instead. Nothing is faked.
+      - name: prepare
+        env:
+          KEY_BUILD_PUB: ${{ secrets.KEY_BUILD_PUB }}
+          PUBLIC_KEY: ${{ secrets.PUBLIC_KEY }}
+        run: |
+          if [ -n "$KEY_BUILD_PUB" ]; then echo "$KEY_BUILD_PUB" > public/key-build.pub; fi
+          if [ -n "$PUBLIC_KEY" ]; then echo "$PUBLIC_KEY" > public/public-key.pem; fi
+          find public -name '*.apk' -o -name '*.ipk' | sort > public/index.txt
+          {
+            echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Nikki (concord) Feed</title></head><body>'
+            echo '<h1>Nikki (concord) Feed</h1><ul>'
+            while read -r f; do echo "<li><a href=\"${f#public/}\">${f#public/}</a></li>"; done < public/index.txt
+            echo '</ul></body></html>'
+          } > public/index.html
+
+      - name: upload pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          command: pages deploy public --project-name=nikkinikki
+          path: public
+
+      - name: deploy to github pages
+        id: deployment
+        uses: actions/deploy-pages@v4

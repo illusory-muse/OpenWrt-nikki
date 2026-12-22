@@ -26,15 +26,12 @@ config['disable-keep-alive'] = uci_bool(uci.get('nikki', 'mixin', 'disable_tcp_k
 config['keep-alive-idle'] = uci_int(uci.get('nikki', 'mixin', 'tcp_keep_alive_idle'));
 config['keep-alive-interval'] = uci_int(uci.get('nikki', 'mixin', 'tcp_keep_alive_interval'));
 
+// concord serves a dashboard already on disk but never downloads one
+// (no external-ui-url) and has no controller-TLS listener, so those
+// keys are not emitted; emitting them would break the dashboard.
 config['external-ui'] = uci.get('nikki', 'mixin', 'ui_path');
 config['external-ui-name'] = uci.get('nikki', 'mixin', 'ui_name');
-config['external-ui-url'] = uci.get('nikki', 'mixin', 'ui_url');
 config['external-controller'] = uci.get('nikki', 'mixin', 'api_listen');
-config['external-controller-tls'] = uci.get('nikki', 'mixin', 'api_tls_listen');
-config['tls'] = {};
-config['tls']['certificate'] = uci.get('nikki', 'mixin', 'api_tls_cert');
-config['tls']['private-key'] = uci.get('nikki', 'mixin', 'api_tls_key');
-config['tls']['ech-key'] = uci.get('nikki', 'mixin', 'api_tls_ech_key');
 config['secret'] = uci.get('nikki', 'mixin', 'api_secret');
 
 config['allow-lan'] = uci_bool(uci.get('nikki', 'mixin', 'allow_lan'));
@@ -61,6 +58,11 @@ config['tun']['stack'] = uci.get('nikki', 'mixin', 'tun_stack');
 config['tun']['mtu'] = uci_int(uci.get('nikki', 'mixin', 'tun_mtu'));
 config['tun']['gso'] = uci_bool(uci.get('nikki', 'mixin', 'tun_gso'));
 config['tun']['gso-max-size'] = uci_int(uci.get('nikki', 'mixin', 'tun_gso_max_size'));
+// concord defaults auto-route/auto-detect-interface to true (mihomo:
+// false); nikki owns routing via nftables/policy rules, so pin them off
+// or the core would take over routing when transparent proxy is off.
+config['tun']['auto-route'] = false;
+config['tun']['auto-detect-interface'] = false;
 if (uci_bool(uci.get('nikki', 'mixin', 'tun_dns_hijack'))) {
 	config['tun']['dns-hijack'] = uci_array(uci.get('nikki', 'mixin', 'tun_dns_hijacks'));
 }
@@ -144,7 +146,8 @@ if (uci_bool(uci.get('nikki', 'mixin', 'sniffer_sniff'))) {
 		if (!uci_bool(section.enabled)) {
 			return;
 		}
-		config['sniffer']['sniff'][section.protocol]['port'] = uci_array(section.port);
+		// upstream bug: mihomo/concord expect 'ports', not 'port'
+		config['sniffer']['sniff'][section.protocol]['ports'] = uci_array(section.port);
 		config['sniffer']['sniff'][section.protocol]['override-destination'] = uci_bool(section.overwrite_destination);
 	});
 }
@@ -164,7 +167,8 @@ if (uci_bool(uci.get('nikki', 'mixin', 'rule_provider'))) {
 				type: section.type,
 				url: section.url,
 				proxy: section.node,
-				size_limit: section.file_size_limit,
+				// upstream bug: the key is 'size-limit', not 'size_limit'
+				'size-limit': uci_int(section.file_size_limit),
 				format: section.file_format,
 				behavior: section.behavior,
 				interval: section.update_interval,

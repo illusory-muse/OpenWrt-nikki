@@ -4,7 +4,7 @@ START=99
 STOP=10
 USE_PROCD=1
 
-PROG="/usr/bin/mihomo"
+PROG="/usr/bin/concord"
 
 . "$IPKG_INSTROOT/etc/nikki/scripts/include.sh"
 
@@ -79,14 +79,13 @@ start_service() {
 	config_get rlimit_nofile_soft "procd" "rlimit_nofile_soft" "$(ulimit -Sn)"
 	config_get rlimit_nofile_hard "procd" "rlimit_nofile_hard" "$(ulimit -Hn)"
 	### environment variable
-	local env_go_max_procs env_go_mem_limit env_safe_paths env_disable_loopback_detector env_disable_quic_go_gso env_disable_quic_go_ecn env_skip_system_ipv6_check
-	config_get env_go_max_procs "procd" "env_go_max_procs"
-	config_get env_go_mem_limit "procd" "env_go_mem_limit"
-	config_get env_safe_paths "procd" "env_safe_paths"
-	config_get_bool env_disable_loopback_detector "procd" "env_disable_loopback_detector" 0
-	config_get_bool env_disable_quic_go_gso "procd" "env_disable_quic_go_gso" 0
-	config_get_bool env_disable_quic_go_ecn "procd" "env_disable_quic_go_ecn" 0
-	config_get_bool env_skip_system_ipv6_check "procd" "env_skip_system_ipv6_check" 0
+	# concord is a Rust core: the old Go runtime variables are gone.
+	# env_go_max_procs is still read as a fallback for migrated configs.
+	local env_tokio_worker_threads
+	config_get env_tokio_worker_threads "procd" "env_tokio_worker_threads"
+	if [ -z "$env_tokio_worker_threads" ]; then
+		config_get env_tokio_worker_threads "procd" "env_go_max_procs"
+	fi
 	## mixin config
 	### overwrite
 	local overwrite_authentication overwrite_tun_dns_hijack overwrite_fake_ip_filter overwrite_hosts overwrite_dns_nameserver overwrite_dns_nameserver_policy overwrite_sniffer_sniff overwrite_sniffer_force_domain_name overwrite_sniffer_ignore_domain_name
@@ -186,6 +185,7 @@ start_service() {
 		elif [ "$mixin_file_content" = 1 ]; then
 			ucode -S "$MIXIN_UC" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .nikki-proxies + .proxies | del(.nikki-proxies) | .proxy-groups = .nikki-proxy-groups + .proxy-groups | del(.nikki-proxy-groups) | .rules = .nikki-rules + .rules | del(.nikki-rules) | explode(.)' "$RUN_PROFILE_PATH" "$MIXIN_FILE_PATH" -
 		fi
+		yq -M -i 'del(.external-ui-url) | del(.external-controller-tls) | del(.tls)' "$RUN_PROFILE_PATH"
 		if [ "$proxy_enabled" = 1 ]; then
 			if yq -M -e 'has("tun")' "$RUN_PROFILE_PATH" > /dev/null 2>&1; then
 				yq -M -i '(.tun) |= (.auto-route = false | .auto-redirect = false | .auto-detect-interface = false | .disable-icmp-forwarding = true)' "$RUN_PROFILE_PATH"
@@ -235,15 +235,9 @@ start_service() {
 	# test profile
 	if [ "$test_profile" = 1 ]; then
 		log "Profile" "Testing..."
-		if env \
-			GOMAXPROCS="$env_go_max_procs" \
-			GOMEMLIMIT="$env_go_mem_limit" \
-			SAFE_PATHS="$env_safe_paths" \
-			DISABLE_LOOPBACK_DETECTOR="$env_disable_loopback_detector" \
-			QUIC_GO_DISABLE_GSO="$env_disable_quic_go_gso" \
-			QUIC_GO_DISABLE_ECN="$env_disable_quic_go_ecn" \
-			SKIP_SYSTEM_IPV6_CHECK="$env_skip_system_ipv6_check" \
-			$PROG -d "$RUN_DIR" -t >> "$CORE_LOG_PATH" 2>&1; then
+		# concord -t exits non-zero only on hard errors; unsupported
+		# entries are warnings in the core log and get parked, not fatal.
+		if $PROG -t -c "$RUN_PROFILE_PATH" >> "$CORE_LOG_PATH" 2>&1; then
 			log "Profile" "Test passed."
 		else
 			log "Profile" "Test failed."
@@ -256,7 +250,9 @@ start_service() {
 	log "Core" "Start."
 	procd_open_instance nikki
 
-	procd_set_param command /bin/sh -c "$PROG -d $RUN_DIR >> $CORE_LOG_PATH 2>&1"
+	# exec so pidfile and the fast-reload HUP reach the core itself;
+	# concord run reads $RUN_DIR/config.yaml and re-reads it on SIGHUP.
+	procd_set_param command /bin/sh -c "exec $PROG run -d $RUN_DIR >> $CORE_LOG_PATH 2>&1"
 	procd_set_param file "$RUN_PROFILE_PATH"
 	if [ "$fast_reload" = 1 ]; then
 		procd_set_param reload_signal HUP
@@ -270,14 +266,9 @@ start_service() {
 	procd_append_param limits stack="${rlimit_stack_soft:-unlimited} ${rlimit_stack_hard:-unlimited}"
 	procd_append_param limits nofile="${rlimit_nofile_soft} ${rlimit_nofile_hard}"
 
-	procd_append_param env GOMAXPROCS="$env_go_max_procs"
-	procd_append_param env GOMEMLIMIT="$env_go_mem_limit"
-
-	procd_append_param env SAFE_PATHS="$env_safe_paths"
-	procd_append_param env DISABLE_LOOPBACK_DETECTOR="$env_disable_loopback_detector"
-	procd_append_param env QUIC_GO_DISABLE_GSO="$env_disable_quic_go_gso"
-	procd_append_param env QUIC_GO_DISABLE_ECN="$env_disable_quic_go_ecn"
-	procd_append_param env SKIP_SYSTEM_IPV6_CHECK="$env_skip_system_ipv6_check"
+	if [ -n "$env_tokio_worker_threads" ]; then
+		procd_append_param env TOKIO_WORKER_THREADS="$env_tokio_worker_threads"
+	fi
 
 	procd_close_instance
 	# cron

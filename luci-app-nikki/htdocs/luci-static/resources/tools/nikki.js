@@ -144,34 +144,21 @@ return baseclass.extend({
         return callNikkiUpdateSubscription(section_id);
     },
 
-    updateDashboard: function () {
-        return callNikkiAPI('POST', '/upgrade/ui');
-    },
-
     openDashboard: async function () {
         const profile = await callNikkiProfile({
             'external-ui-name': null,
             'external-controller': null,
-            'external-controller-tls': null,
             'secret': null
         });
         const uiName = profile['external-ui-name'];
         const apiListen = profile['external-controller'];
-        const apiTLSListen = profile['external-controller-tls'];
         const apiSecret = profile['secret'] ?? '';
-        if (!apiListen && !apiTLSListen) {
+        if (!apiListen) {
             return Promise.reject('API has not been configured');
         }
 
-        let protocol;
-        let port;
-        if (apiTLSListen) {
-            protocol = 'https';
-            port = apiTLSListen.substring(apiTLSListen.lastIndexOf(':') + 1);
-        } else {
-            protocol = 'http';
-            port = apiListen.substring(apiListen.lastIndexOf(':') + 1);
-        }
+        const protocol = 'http';
+        const port = apiListen.substring(apiListen.lastIndexOf(':') + 1);
 
         const params = {
             host: window.location.hostname,

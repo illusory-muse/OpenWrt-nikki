@@ -31,15 +31,17 @@ case "$DISTRIB_RELEASE" in
 esac
 
 # feed url
-repository_url="https://nikkinikki.pages.dev"
+repository_url="https://illusory-muse.github.io/OpenWrt-nikki"
 feed_url="$repository_url/$branch/$arch/nikki"
 
 if [ -x "/bin/opkg" ]; then
 	# add key
 	echo "add key"
 	key_build_pub_file="key-build.pub"
-	wget -O "$key_build_pub_file" "$repository_url/key-build.pub"
-	opkg-key add "$key_build_pub_file"
+	# signing is optional in this fork; only add a key if one is published
+	if wget -q -O "$key_build_pub_file" "$repository_url/key-build.pub" && [ -s "$key_build_pub_file" ]; then
+		opkg-key add "$key_build_pub_file"
+	fi
 	rm -f "$key_build_pub_file"
 	# add feed
 	echo "add feed"
@@ -53,7 +55,7 @@ if [ -x "/bin/opkg" ]; then
 elif [ -x "/usr/bin/apk" ]; then
 	# add key
 	echo "add key"
-	wget -O "/etc/apk/keys/nikki.pem" "$repository_url/public-key.pem"
+	wget -q -O "/etc/apk/keys/nikki.pem" "$repository_url/public-key.pem" || rm -f "/etc/apk/keys/nikki.pem"
 	# add feed
 	echo "add feed"
 	if grep -q nikki /etc/apk/repositories.d/customfeeds.list; then

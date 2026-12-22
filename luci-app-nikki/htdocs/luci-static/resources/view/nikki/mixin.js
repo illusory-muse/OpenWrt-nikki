@@ -100,28 +100,8 @@ return view.extend({
         o = s.taboption('external_control', form.Value, 'ui_name', _('UI Name'));
         o.placeholder = _('Unmodified');
 
-        o = s.taboption('external_control', form.Value, 'ui_url', _('UI Url'));
-        o.placeholder = _('Unmodified');
-        o.value('https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip', 'Zashboard');
-        o.value('https://github.com/MetaCubeX/metacubexd/archive/refs/heads/gh-pages.zip', 'MetaCubeXD');
-        o.value('https://github.com/MetaCubeX/Yacd-meta/archive/refs/heads/gh-pages.zip', 'YACD');
-        o.value('https://github.com/MetaCubeX/Razord-meta/archive/refs/heads/gh-pages.zip', 'Razord');
-
         o = s.taboption('external_control', form.Value, 'api_listen', _('API Listen'));
         o.datatype = 'ipaddrport(1)';
-        o.placeholder = _('Unmodified');
-
-        o = s.taboption('external_control', form.Value, 'api_tls_listen', _('API TLS Listen'));
-        o.datatype = 'ipaddrport(1)';
-        o.placeholder = _('Unmodified');
-
-        o = s.taboption('external_control', form.Value, 'api_tls_cert', _('API TLS Cert'));
-        o.placeholder = _('Unmodified');
-
-        o = s.taboption('external_control', form.Value, 'api_tls_key', _('API TLS Key'));
-        o.placeholder = _('Unmodified');
-
-        o = s.taboption('external_control', form.Value, 'api_tls_ech_key', _('API TLS ECH Key'));
         o.placeholder = _('Unmodified');
 
         o = s.taboption('external_control', form.Value, 'api_secret', _('API Secret'));
