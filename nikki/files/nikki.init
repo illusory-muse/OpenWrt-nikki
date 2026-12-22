@@ -32,6 +32,34 @@ boot() {
 	boot_func < /dev/null > /dev/null 2>&1 &
 }
 
+# concord run keeps running on its built-in refuse-all profile when the
+# profile is rejected at apply time (e.g. external-ui, external-ui-name
+# or a provider path outside the home directory, or a bad route set).
+# concord -t does not check those, so verify the start in the core log.
+check_core_started() {
+	local offset; offset=0
+	if [ -f "$TEMP_DIR/core.log.offset" ]; then
+		offset=$(cat "$TEMP_DIR/core.log.offset" 2>/dev/null)
+	fi
+	local waited; waited=0
+	while [ "$waited" -lt 10 ]; do
+		local new_log; new_log=$(tail -c "+$((offset + 1))" "$CORE_LOG_PATH" 2>/dev/null)
+		if printf '%s\n' "$new_log" | grep -q "falling back to the built-in default"; then
+			local reason; reason=$(printf '%s\n' "$new_log" | grep -m 1 "config apply failed" | sed 's/^\[ERROR\] //')
+			log "Core" "Profile rejected by concord."
+			[ -n "$reason" ] && log "Core" "$reason"
+			return 1
+		fi
+		if printf '%s\n' "$new_log" | grep -q "\[INFO\] started"; then
+			return 0
+		fi
+		sleep 1
+		waited=$((waited + 1))
+	done
+	log "Core" "Core did not report started within 10 seconds."
+	return 1
+}
+
 start_service() {
 	# prepare files
 	prepare_files
@@ -248,6 +276,8 @@ start_service() {
 	fi
 	# start core
 	log "Core" "Start."
+	# remember where the core log ends so service_started only looks at this start
+	wc -c < "$CORE_LOG_PATH" > "$TEMP_DIR/core.log.offset"
 	procd_open_instance nikki
 
 	# exec so pidfile and the fast-reload HUP reach the core itself;
@@ -294,6 +324,13 @@ start_service() {
 service_started() {
 	# check if started
 	if [ ! -f "$STARTED_FLAG_PATH" ]; then
+		return
+	fi
+	# check core health
+	if ! check_core_started; then
+		log "App" "Core failed to start. Stopping service."
+		procd_kill nikki
+		rm -f "$STARTED_FLAG_PATH" "$TEMP_DIR/core.log.offset"
 		return
 	fi
 	# load config
@@ -363,6 +400,8 @@ service_started() {
 		if [ "$tun_timeout" -le 0 ]; then
 			log "Proxy" "Timeout, TUN device is not online."
 			log "App" "Exit."
+			procd_kill nikki
+			rm -f "$STARTED_FLAG_PATH"
 			return
 		fi
 	fi
@@ -488,6 +527,7 @@ cleanup() {
 	# delete started flag
 	rm "$STARTED_FLAG_PATH" > /dev/null 2>&1
 	rm "$HIJACKED_FLAG_PATH" > /dev/null 2>&1
+	rm -f "$TEMP_DIR/core.log.offset" > /dev/null 2>&1
 	# revert fix compatible with dockerd
 	## kmod-br-netfilter
 	if rm "$BRIDGE_NF_CALL_IPTABLES_FLAG_PATH" > /dev/null 2>&1; then
