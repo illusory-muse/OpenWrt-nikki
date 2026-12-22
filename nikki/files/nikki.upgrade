@@ -5,3 +5,8 @@
 /etc/nikki/run/providers/proxy/
 /etc/nikki/run/selected.bin
 /etc/nikki/run/fake-ip.cache
+/etc/nikki/run/fake-ip6.cache
+/etc/nikki/run/rules/
+/etc/nikki/run/proxies/
+/etc/nikki/run/rule-set-cache/
+/etc/nikki/run/etag-cache/
