@@ -981,8 +981,8 @@ msgid "Total"
 msgstr "总量"
 
 #: applications/luci-app-nikki/htdocs/luci-static/resources/view/nikki/app.js:38
-msgid "Transparent Proxy with Mihomo on OpenWrt."
-msgstr "在 OpenWrt 上使用 Mihomo 进行透明代理。"
+msgid "Transparent Proxy with Concord on OpenWrt."
+msgstr "在 OpenWrt 上使用 Concord 进行透明代理。"
 
 #: applications/luci-app-nikki/htdocs/luci-static/resources/view/nikki/mixin.js:347
 #: applications/luci-app-nikki/htdocs/luci-static/resources/view/nikki/mixin.js:481
@@ -1141,3 +1141,15 @@ msgstr "用户名"
 #: applications/luci-app-nikki/htdocs/luci-static/resources/view/nikki/app.js:128
 msgid "procd Config"
 msgstr "procd 配置"
+
+#: applications/luci-app-nikki/htdocs/luci-static/resources/view/nikki/mixin.js:104
+msgid "UI Path must stay inside /etc/nikki/run"
+msgstr "UI 路径必须位于 /etc/nikki/run 内"
+
+#: applications/luci-app-nikki/htdocs/luci-static/resources/view/nikki/mixin.js:107
+msgid "UI Path must be a subdirectory of /etc/nikki/run"
+msgstr "UI 路径必须是 /etc/nikki/run 的子目录"
+
+#: applications/luci-app-nikki/htdocs/luci-static/resources/view/nikki/mixin.js:122
+msgid "UI Name must be a relative path inside the UI directory"
+msgstr "UI 名称必须是 UI 目录内的相对路径"

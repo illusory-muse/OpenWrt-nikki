@@ -96,9 +96,33 @@ return view.extend({
 
         o = s.taboption('external_control', form.Value, 'ui_path', _('UI Path'));
         o.placeholder = _('Unmodified');
+        o.validate = function (section_id, value) {
+            if (value == null || value === '') {
+                return true;
+            }
+            if (value.split('/').indexOf('..') >= 0) {
+                return _('UI Path must stay inside /etc/nikki/run');
+            }
+            if (value === nikki.runDir || value === `${nikki.runDir}/` || value === '.' || value === './') {
+                return _('UI Path must be a subdirectory of /etc/nikki/run');
+            }
+            if (value.startsWith('/') && !value.startsWith(`${nikki.runDir}/`)) {
+                return _('UI Path must stay inside /etc/nikki/run');
+            }
+            return true;
+        };
 
         o = s.taboption('external_control', form.Value, 'ui_name', _('UI Name'));
         o.placeholder = _('Unmodified');
+        o.validate = function (section_id, value) {
+            if (value == null || value === '') {
+                return true;
+            }
+            if (value.startsWith('/') || value.split('/').indexOf('..') >= 0) {
+                return _('UI Name must be a relative path inside the UI directory');
+            }
+            return true;
+        };
 
         o = s.taboption('external_control', form.Value, 'api_listen', _('API Listen'));
         o.datatype = 'ipaddrport(1)';
@@ -173,14 +197,6 @@ return view.extend({
 
         o = s.taboption('tun', form.Value, 'tun_device', _('Device Name'));
         o.placeholder = _('Unmodified');
-
-        o = s.taboption('tun', form.ListValue, 'tun_stack', _('Stack'));
-        o.optional = true;
-        o.placeholder = _('Unmodified');
-        o.value('system', 'System');
-        o.value('gvisor', 'gVisor');
-        o.value('mixed', 'Mixed');
-        o.value('mips', 'Mips');
 
         o = s.taboption('tun', form.Value, 'tun_mtu', _('MTU'));
         o.datatype = 'uinteger';
@@ -555,25 +571,10 @@ return view.extend({
 
         s.tab('geox', _('GeoX Config'));
 
-        o = s.taboption('geox', form.ListValue, 'geoip_format', _('GeoIP Format'));
-        o.optional = true;
-        o.placeholder = _('Unmodified');
-        o.value('dat', 'DAT');
-        o.value('mmdb', 'MMDB');
-
-        o = s.taboption('geox', form.ListValue, 'geodata_loader', _('GeoData Loader'));
-        o.optional = true;
-        o.placeholder = _('Unmodified');
-        o.value('standard', _('Standard Loader'));
-        o.value('memconservative', _('Memory Conservative Loader'));
-
         o = s.taboption('geox', form.Value, 'geosite_url', _('GeoSite Url'));
         o.placeholder = _('Unmodified');
 
         o = s.taboption('geox', form.Value, 'geoip_mmdb_url', _('GeoIP(MMDB) Url'));
-        o.placeholder = _('Unmodified');
-
-        o = s.taboption('geox', form.Value, 'geoip_dat_url', _('GeoIP(DAT) Url'));
         o.placeholder = _('Unmodified');
 
         o = s.taboption('geox', form.Value, 'geoip_asn_url', _('GeoIP(ASN) Url'));

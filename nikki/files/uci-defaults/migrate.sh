@@ -229,6 +229,30 @@ log_scheduled_clear_size_limit_unit=$(uci -q get nikki.log.scheduled_clear_size_
 
 config_clear_at_stop=$(uci -q get nikki.log.clear_at_stop); [ -z "$config_clear_at_stop" ] && uci set nikki.log.clear_at_stop=1
 
+# since concord branch
+
+env_go_max_procs=$(uci -q get nikki.procd.env_go_max_procs)
+env_tokio_worker_threads=$(uci -q get nikki.procd.env_tokio_worker_threads)
+if [ -n "$env_go_max_procs" ] && [ -z "$env_tokio_worker_threads" ]; then
+	uci set nikki.procd.env_tokio_worker_threads="$env_go_max_procs"
+fi
+uci -q delete nikki.procd.env_go_max_procs
+uci -q delete nikki.procd.env_go_mem_limit
+uci -q delete nikki.procd.env_safe_paths
+uci -q delete nikki.procd.env_disable_loopback_detector
+uci -q delete nikki.procd.env_disable_quic_go_gso
+uci -q delete nikki.procd.env_disable_quic_go_ecn
+uci -q delete nikki.procd.env_skip_system_ipv6_check
+uci -q delete nikki.mixin.ui_url
+uci -q delete nikki.mixin.api_tls_listen
+uci -q delete nikki.mixin.api_tls_cert
+uci -q delete nikki.mixin.api_tls_key
+uci -q delete nikki.mixin.api_tls_ech_key
+uci -q delete nikki.mixin.tun_stack
+uci -q delete nikki.mixin.geoip_format
+uci -q delete nikki.mixin.geodata_loader
+uci -q delete nikki.mixin.geoip_dat_url
+
 # commit
 uci commit nikki
 

@@ -6,6 +6,15 @@
 
 在 OpenWrt 上使用 Concord 进行透明代理。
 
+> 这是 [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)
+> 的 fork 的 `concord` 分支：核心由 Mihomo 换成了
+> [concord](https://github.com/concord-net/concord)（读取相同配置的 Rust
+> 核心），由本仓库 CI 从固定源码编译（不使用官方预编译二进制），不包含
+> EasyTier/Tailscale 插件。`main` 与上游保持一致，所有差异见
+> [docs/upstream-divergence.md](docs/upstream-divergence.md)。软件包仅适用于
+> arm64 OpenWrt 路由器（`aarch64_cortex-a53`/`a72`/`a76`/`aarch64_generic` ×
+> 24.10/25.12/SNAPSHOT）。
+
 ## 环境要求
 
 - OpenWrt >= 24.10
@@ -51,6 +60,10 @@ apk add luci-i18n-nikki-zh-cn
 wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/install.sh | ash
 ```
 
+> 注意：只有在仓库配置了签名 secrets、软件源已签名时 A 方案才可用。未签名
+> 的软件源会被默认的 opkg（`check_signature`）和 apk 拒绝；此时请使用 B
+> 方案，它直接安装未签名的软件包。
+
 ## 卸载并重置
 
 ```shell
@@ -60,6 +73,12 @@ wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/
 ## 如何使用
 
 查看 [Wiki](https://github.com/nikkinikki-org/OpenWrt-nikki/wiki)
+
+### 面板
+
+concord 只提供磁盘上已有的面板文件，不会自动下载。点击“打开面板”时读取的
+是 `/etc/nikki/run/ui`：把面板的静态文件（如 zashboard、metacubexd）解压到
+这里即可；如果设置了 `UI Name`，则放在 `/etc/nikki/run/ui/<name>/` 下。
 
 ## 如何工作
 

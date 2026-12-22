@@ -63,6 +63,25 @@ cannot do, or does differently, is adapted, item by item:
   secrets set they behave as upstream; without them the feed is
   published unsigned on GitHub Pages
   (`https://illusory-muse.github.io/OpenWrt-nikki`). Nothing is faked.
+  An unsigned feed is not usable through `feed.sh`: opkg enables
+  `check_signature` and apk rejects indexes without a trusted key, so
+  `feed.sh` now reports the failed update and points at `install.sh`,
+  which installs the unsigned packages directly (`apk` already passes
+  `--allow-untrusted`). Set `KEY_BUILD`, `PRIVATE_KEY`, `KEY_BUILD_PUB`
+  and `PUBLIC_KEY` to make the feed itself usable.
+- Releases are produced by `release-packages.yml`. The fork's default
+  branch is `concord`, so its Run workflow entry is listed directly in
+  the GitHub UI; `gh workflow run release-packages.yml --ref concord`
+  and pushing a `v*` tag on a `concord` commit work as well. The core
+  tarball release
+  (`concord-core-v<version>`, the fallback source in `concord/Makefile`)
+  is now created on both triggers, and its file name follows
+  `PKG_VERSION` in `concord/Makefile` instead of being hardcoded.
+- The fork bumps `PKG_RELEASE` (currently `nikki` 2026.12.12-r2 and
+  `luci-app-nikki` 1.27.0-r2). Upstream's versions are kept in
+  `PKG_VERSION`, so without the release bump opkg/apk would treat the
+  fork's packages as already installed on a router coming from upstream
+  and leave the mihomo init script and LuCI panel in place.
 - The upstream mihomo `dependabot` workflow is removed; concord pin
   bumps are manual (edit `concord/Makefile`, rebuild, re-verify).
 
@@ -74,27 +93,65 @@ cannot do, or does differently, is adapted, item by item:
   itself); profile test is `concord -t -c "$RUN_PROFILE_PATH"`.
   Concord's `-t` exits non-zero only on hard errors — unsupported
   entries are warnings in the core log and are parked, not fatal.
+  `-t` runs without a home directory, so it cannot check the
+  home-dependent constraints (external-ui / external-ui-name
+  confinement, provider paths outside `/etc/nikki/run` or through
+  symlinks, route-address-set references, MITM modules); a profile that
+  passes `-t` but is rejected when applied makes `concord run` keep
+  running on its built-in refuse-all profile (no listeners, no TUN, no
+  API) instead of exiting. After starting the instance,
+  `service_started` therefore waits up to 30 seconds for concord's
+  `[INFO] started` line in the new part of the core log, logs the
+  core's rejection reason, and `procd_kill`s the instance (clearing the
+  started flag, without installing the hijack) if the fallback message
+  appears. A slow start without the fallback message only logs a
+  warning and lets the service continue, so weak CPUs loading large
+  profiles are not killed by mistake. The TUN timeout path also
+  stops the instance now instead of leaving a core running without its
+  device. A bad profile on a SIGHUP reload keeps the old config and
+  logs an error (concord behavior), so only the initial start needs
+  this.
 - The seven Go runtime environment variables are gone. `GOMAXPROCS`
   maps to `TOKIO_WORKER_THREADS` (new UCI option
-  `env_tokio_worker_threads`, old option still read as fallback);
-  `GOMEMLIMIT` is *not* mapped to `--memory-limit` (different
+  `env_tokio_worker_threads`; `migrate.sh` copies an existing
+  `env_go_max_procs` over and deletes the obsolete procd/mixin keys on
+  upgrade); `GOMEMLIMIT` is *not* mapped to `--memory-limit` (different
   semantics: a watchdog that closes connections, not a GC target).
-- Dashboard: concord serves a dashboard already on disk but never
-  downloads one and has no controller-TLS listener, so
-  `external-ui-url`, `external-controller-tls` and the `tls.*` block
-  are no longer emitted by the mixin, are stripped from the merged
-  profile, and their LuCI options plus the "Update Dashboard" button
-  are removed. "Open Dashboard" stays (plain HTTP controller).
+  `SAFE_PATHS` is dropped: concord refuses provider paths outside its
+  home instead of allowing listed ones, and the start health check
+  above makes such a rejection visible and stops the service.
+- Dashboard: concord never downloads a dashboard and has no
+  controller-TLS listener. `external-ui-url`, `external-controller-tls`
+  and the `tls.*` block are stripped from the merged profile to avoid
+  info-level `unsupported_key` / `not_applied` notes (concord ignores
+  them anyway; they do not break the dashboard), and their LuCI options
+  plus the "Update Dashboard" button are removed. "Open Dashboard"
+  stays (plain HTTP controller). No dashboard ships in the package, so
+  on a fresh install `/ui/` returns 404 until a dashboard's static build
+  (zashboard, metacubexd, ...) is unpacked into `/etc/nikki/run/ui` —
+  or into `/etc/nikki/run/ui/<name>/` when UI Name is set. `ui_path`
+  and `ui_name` are validated in LuCI and filtered in `mixin.uc` so an
+  absolute path, `..` or the run directory itself cannot be emitted.
 - TUN: the mixin always emits `auto-route: false` and
   `auto-detect-interface: false`. Concord defaults both to true
   (mihomo: false); nikki owns routing, and without this the core
-  would take over routing even with transparent proxy off.
+  would take over routing even with transparent proxy off. Concord has
+  a single TUN stack and only reads GEOIP from the mmdb, so the LuCI
+  TUN Stack, GeoIP Format (DAT/MMDB), GeoData Loader and GeoIP(DAT) Url
+  fields are removed, and the mixin stops emitting `tun.stack`,
+  `geodata-mode`, `geodata-loader` and `geox-url.geoip`; the mmdb,
+  GeoSite and ASN URLs and geo auto-update still work.
 - Two upstream bugs fixed on the way, named here so the next merge
   notices: sniffer per-protocol `port` → `ports`, rule-provider
   `size_limit` → `size-limit` (both keys were silently ignored
   before, by mihomo and concord alike).
-- `keep.d` preserves concord's `selected.bin` / `fake-ip.cache`
-  instead of mihomo's `cache.db`.
+- `keep.d` preserves concord's `selected.bin`, `fake-ip.cache` and
+  `fake-ip6.cache` instead of mihomo's `cache.db`, and adds concord's
+  HTTP provider caches (`run/rules/`, `run/proxies/`,
+  `run/rule-set-cache/`, `run/etag-cache/`); `run/providers/rule|proxy`
+  still covers uploaded file providers.
 - rpcd core version is `concord --version`; the LuCI display is
   unchanged. Subscription user-agent values (`clash`, `clash.meta`,
   `mihomo`) are deliberately kept: providers key on them.
+- `uninstall.sh` removes `concord` and any legacy `mihomo-meta` /
+  `mihomo-alpha` packages left by an upstream install.

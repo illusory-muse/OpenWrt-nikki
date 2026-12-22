@@ -51,7 +51,11 @@ if [ -x "/bin/opkg" ]; then
 	echo "src/gz nikki $feed_url" >> /etc/opkg/customfeeds.conf
 	# update feeds
 	echo "update feeds"
-	opkg update
+	if ! opkg update; then
+		echo "opkg update failed: the feed may be published unsigned and signature checking is enabled." >&2
+		echo "Use install.sh instead: wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/install.sh | ash" >&2
+		exit 1
+	fi
 elif [ -x "/usr/bin/apk" ]; then
 	# add key
 	echo "add key"
@@ -64,7 +68,11 @@ elif [ -x "/usr/bin/apk" ]; then
 	echo "$feed_url/packages.adb" >> /etc/apk/repositories.d/customfeeds.list
 	# update feeds
 	echo "update feeds"
-	apk update
+	if ! apk update; then
+		echo "apk update failed: the feed may be published unsigned and apk does not trust its index." >&2
+		echo "Use install.sh instead: wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/install.sh | ash" >&2
+		exit 1
+	fi
 fi
 
 echo "success"
