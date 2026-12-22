@@ -69,11 +69,11 @@ cannot do, or does differently, is adapted, item by item:
   which installs the unsigned packages directly (`apk` already passes
   `--allow-untrusted`). Set `KEY_BUILD`, `PRIVATE_KEY`, `KEY_BUILD_PUB`
   and `PUBLIC_KEY` to make the feed itself usable.
-- Releases are produced by `release-packages.yml`. Its `workflow_dispatch`
-  entry is only listed in the GitHub UI for the default branch, which
-  stays upstream's `main`; trigger it with
-  `gh workflow run release-packages.yml --ref concord` or push a `v*`
-  tag on a `concord` commit. The core tarball release
+- Releases are produced by `release-packages.yml`. The fork's default
+  branch is `concord`, so its Run workflow entry is listed directly in
+  the GitHub UI; `gh workflow run release-packages.yml --ref concord`
+  and pushing a `v*` tag on a `concord` commit work as well. The core
+  tarball release
   (`concord-core-v<version>`, the fallback source in `concord/Makefile`)
   is now created on both triggers, and its file name follows
   `PKG_VERSION` in `concord/Makefile` instead of being hardcoded.
@@ -100,11 +100,13 @@ cannot do, or does differently, is adapted, item by item:
   passes `-t` but is rejected when applied makes `concord run` keep
   running on its built-in refuse-all profile (no listeners, no TUN, no
   API) instead of exiting. After starting the instance,
-  `service_started` therefore waits up to 10 seconds for concord's
+  `service_started` therefore waits up to 30 seconds for concord's
   `[INFO] started` line in the new part of the core log, logs the
   core's rejection reason, and `procd_kill`s the instance (clearing the
   started flag, without installing the hijack) if the fallback message
-  appears or the core never reports started. The TUN timeout path also
+  appears. A slow start without the fallback message only logs a
+  warning and lets the service continue, so weak CPUs loading large
+  profiles are not killed by mistake. The TUN timeout path also
   stops the instance now instead of leaving a core running without its
   device. A bad profile on a SIGHUP reload keeps the old config and
   logs an error (concord behavior), so only the initial start needs
