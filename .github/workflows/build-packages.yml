@@ -68,7 +68,7 @@ jobs:
           NEEDRESTART_MODE: a
         run: |
           sudo apt-get update -qq
-          sudo -E apt-get install -qq -y qemu-user
+          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a NEEDRESTART_SUSPEND=1 apt-get install -qq -y qemu-user
           .github/ci/smoke-core.sh concord/files/concord
 
       - name: upload core
