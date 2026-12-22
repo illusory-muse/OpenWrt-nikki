@@ -8,11 +8,13 @@ if [ -x "/bin/opkg" ]; then
 	opkg remove luci-app-nikki
 	opkg remove nikki
 	opkg remove concord
+	opkg remove mihomo-meta mihomo-alpha 2>/dev/null
 elif [ -x "/usr/bin/apk" ]; then
 	apk list --installed --manifest luci-i18n-nikki-* | cut -d ' ' -f 1 | xargs apk del
 	apk del luci-app-nikki
 	apk del nikki
 	apk del concord
+	apk del mihomo-meta mihomo-alpha 2>/dev/null
 fi
 # remove config
 rm -f /etc/config/nikki
