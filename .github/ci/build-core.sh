@@ -10,7 +10,8 @@
 set -euo pipefail
 
 SRC=${1:?usage: build-core.sh <concord-source-dir> <output-binary>}
-OUT=${2:?usage: build-core.sh <concord-source-dir> <output-binary>}
+# absolutize: the build cds into the source tree before copying out
+OUT=$(readlink -f "${2:?usage: build-core.sh <concord-source-dir> <output-binary>}")
 TARGET=aarch64-unknown-linux-musl
 MUSL_CROSS_VERSION=20261001
 MUSL_CROSS_SHA256=7bf54ef24ecbca3f418e6b74ddc055e3a23b2cbf31ffc0b9a25775189df344ad
