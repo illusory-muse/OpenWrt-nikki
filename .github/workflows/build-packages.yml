@@ -41,6 +41,9 @@ jobs:
           restore-keys: |
             concord-core-${{ steps.pin.outputs.commit }}-
             concord-core-
+          # save even if a later step fails, so one full core compile
+          # is never repeated just because smoke/packaging broke
+          save-always: true
 
       - name: build core from source
         run: .github/ci/build-core.sh concord-src concord/files/concord
