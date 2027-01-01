@@ -62,12 +62,6 @@ const methods = {
 			return { success: success };
 		}
 	},
-	update_dashboard: {
-		call: function() {
-			const success = system(['service', 'nikki', 'update_dashboard']) == 0;
-			return { success: success };
-		}
-	},
 	api: {
 		args: { method: 'method', path: 'path', query: 'query', body: 'body' },
 		call: function(req) {

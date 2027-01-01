@@ -80,10 +80,10 @@ See [Wiki](https://github.com/nikkinikki-org/OpenWrt-nikki/wiki)
 
 ### Dashboard
 
-Set UI Url in LuCI (zashboard by default) and click "Update
-Dashboard": nikki downloads it into `/etc/nikki/run/ui` (or
-`/etc/nikki/run/ui/<name>/` when UI Name is set), where concord
-serves it. concord itself never downloads a dashboard.
+concord serves a dashboard from disk but never downloads one. "Open
+Dashboard" reads `/etc/nikki/run/ui`; unpack a dashboard's static build
+(e.g. zashboard or metacubexd) there, or into
+`/etc/nikki/run/ui/<name>/` when UI Name is set to `<name>`.
 
 ## How does it work
 

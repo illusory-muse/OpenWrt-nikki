@@ -243,10 +243,7 @@ uci -q delete nikki.procd.env_disable_loopback_detector
 uci -q delete nikki.procd.env_disable_quic_go_gso
 uci -q delete nikki.procd.env_disable_quic_go_ecn
 uci -q delete nikki.procd.env_skip_system_ipv6_check
-# ui_url was deleted by an earlier concord-branch migrate; the
-# dashboard download is implemented by nikki itself now, so restore
-# the upstream default when it is missing.
-[ -z "$(uci -q get nikki.mixin.ui_url)" ] && uci set nikki.mixin.ui_url='https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip'
+uci -q delete nikki.mixin.ui_url
 uci -q delete nikki.mixin.api_tls_listen
 uci -q delete nikki.mixin.api_tls_cert
 uci -q delete nikki.mixin.api_tls_key

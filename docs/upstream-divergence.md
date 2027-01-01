@@ -78,8 +78,8 @@ cannot do, or does differently, is adapted, item by item:
   (`concord-core-v<version>`, the fallback source in `concord/Makefile`)
   is now created on both triggers, and its file name follows
   `PKG_VERSION` in `concord/Makefile` instead of being hardcoded.
-- The fork bumps `PKG_RELEASE` (currently `nikki` 2026.12.12-r3 and
-  `luci-app-nikki` 1.27.0-r3). Upstream's versions are kept in
+- The fork bumps `PKG_RELEASE` (currently `nikki` 2026.12.12-r2 and
+  `luci-app-nikki` 1.27.0-r2). Upstream's versions are kept in
   `PKG_VERSION`, so without the release bump opkg/apk would treat the
   fork's packages as already installed on a router coming from upstream
   and leave the mihomo init script and LuCI panel in place.
@@ -121,22 +121,18 @@ cannot do, or does differently, is adapted, item by item:
   `SAFE_PATHS` is dropped: concord refuses provider paths outside its
   home instead of allowing listed ones, and the start health check
   above makes such a rejection visible and stops the service.
-- Dashboard: concord serves a dashboard from disk but never downloads
-  one and has no controller-TLS listener. The LuCI UI Path / UI Name /
-  UI Url options and the "Update Dashboard" / "Open Dashboard" buttons
-  are upstream's, unchanged; the download mihomo did on
-  `POST /upgrade/ui` is implemented by nikki instead
-  (`scripts/update_dashboard.sh`, via the `update_dashboard` init
-  command and rpcd method): it fetches `ui_url` (zip or tar.gz) into
-  `/tmp`, validates `index.html` and rejects symlinks, then swaps it
-  into `/etc/nikki/run/<ui_path>[/<ui_name>]`, keeping the previous
-  dashboard on any failure. `external-ui-url` is not emitted to the
-  core (concord ignores it); `external-controller-tls` and the
-  `tls.*` block are stripped from the merged profile and their LuCI
-  options stay removed, because concord has no controller-TLS
-  listener to configure. `ui_path` and `ui_name` are validated in
-  LuCI and filtered in `mixin.uc` so an absolute path, `..` or the
-  run directory itself cannot be emitted.
+- Dashboard: concord never downloads a dashboard and has no
+  controller-TLS listener. `external-ui-url`, `external-controller-tls`
+  and the `tls.*` block are stripped from the merged profile to avoid
+  info-level `unsupported_key` / `not_applied` notes (concord ignores
+  them anyway; they do not break the dashboard), and their LuCI options
+  plus the "Update Dashboard" button are removed. "Open Dashboard"
+  stays (plain HTTP controller). No dashboard ships in the package, so
+  on a fresh install `/ui/` returns 404 until a dashboard's static build
+  (zashboard, metacubexd, ...) is unpacked into `/etc/nikki/run/ui` —
+  or into `/etc/nikki/run/ui/<name>/` when UI Name is set. `ui_path`
+  and `ui_name` are validated in LuCI and filtered in `mixin.uc` so an
+  absolute path, `..` or the run directory itself cannot be emitted.
 - TUN: the mixin always emits `auto-route: false` and
   `auto-detect-interface: false`. Concord defaults both to true
   (mihomo: false); nikki owns routing, and without this the core
