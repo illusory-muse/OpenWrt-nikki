@@ -2,11 +2,11 @@
 # Compile the concord core from pinned source for aarch64 musl.
 # Usage: build-core.sh <concord-source-dir> <output-binary>
 # The same script runs in CI and locally, so what is verified locally
-# is what CI builds. EasyTier/Tailscale plugins are not built: no
-# --easytier flag anywhere, no Go toolchain is offered to the build
-# (GO points at a nonexistent program so the tsnet build script
-# refuses and the core builds without the Tailscale library), and
-# `cargo xtask dist` is avoided because it requires that library.
+# is what CI builds. No plugin libraries are built: `cargo xtask
+# dist` is avoided, no Go toolchain is offered to the build, and the
+# only feature enabled is jemalloc (the desktop `debug` feature stays
+# off). Tailscale is a Rust node inside current concord with no
+# feature gate; it is linked in but defaults off.
 set -euo pipefail
 
 SRC=${1:?usage: build-core.sh <concord-source-dir> <output-binary>}

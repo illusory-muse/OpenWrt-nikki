@@ -9,6 +9,7 @@ PROG="/usr/bin/concord"
 . "$IPKG_INSTROOT/etc/nikki/scripts/include.sh"
 
 extra_command 'update_subscription' 'Update subscription by section id'
+extra_command 'update_dashboard' 'Download the dashboard configured by UI Url'
 extra_command 'clear_logs' 'Clear logs if size exceeds the limit'
 
 boot_func() {
@@ -577,6 +578,10 @@ clear_logs() {
 		echo -n > "$CORE_LOG_PATH"
 		log "Log" "Core log is cleared due to scheduled clear and exceeding size limits."
 	fi
+}
+
+update_dashboard() {
+	/etc/nikki/scripts/update_dashboard.sh
 }
 
 update_subscription() {

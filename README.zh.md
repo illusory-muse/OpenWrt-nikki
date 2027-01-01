@@ -76,9 +76,10 @@ wget -O - https://github.com/illusory-muse/OpenWrt-nikki/raw/refs/heads/concord/
 
 ### 面板
 
-concord 只提供磁盘上已有的面板文件，不会自动下载。点击“打开面板”时读取的
-是 `/etc/nikki/run/ui`：把面板的静态文件（如 zashboard、metacubexd）解压到
-这里即可；如果设置了 `UI Name`，则放在 `/etc/nikki/run/ui/<name>/` 下。
+在 LuCI 里设置 UI Url（默认 zashboard），点击“更新面板”，nikki 会把面板
+下载到 `/etc/nikki/run/ui`（设置了 `UI Name` 时为
+`/etc/nikki/run/ui/<name>/`），concord 从磁盘提供面板文件；concord 本身
+不会下载面板。
 
 ## 如何工作
 

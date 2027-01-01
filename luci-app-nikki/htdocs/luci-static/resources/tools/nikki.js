@@ -45,6 +45,12 @@ const callNikkiUpdateSubscription = rpc.declare({
     expect: { '': {} }
 });
 
+const callNikkiUpdateDashboard = rpc.declare({
+    object: 'luci.nikki',
+    method: 'update_dashboard',
+    expect: { '': {} }
+});
+
 const callNikkiAPI = rpc.declare({
     object: 'luci.nikki',
     method: 'api',
@@ -142,6 +148,10 @@ return baseclass.extend({
 
     updateSubscription: function (section_id) {
         return callNikkiUpdateSubscription(section_id);
+    },
+
+    updateDashboard: function () {
+        return callNikkiUpdateDashboard();
     },
 
     openDashboard: async function () {

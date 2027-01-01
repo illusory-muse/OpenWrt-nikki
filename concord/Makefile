@@ -1,13 +1,17 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=concord
-# Pinned concord release. The core binary is compiled from this exact
-# source by this repository's CI (see docs/upstream-divergence.md);
-# it is never the concord project's official prebuilt binary.
-CONCORD_VERSION:=0.1.1+3
-CONCORD_COMMIT:=fcd534e14290150415c52bff02509ad330499105
+# Pinned concord source. The core binary is compiled from this exact
+# commit by this repository's CI (see docs/upstream-divergence.md);
+# it is never the concord project's official prebuilt binary. The
+# pin is a main-branch commit past the v0.1.1+3 release, so
+# CONCORD_VERSION carries the short commit as build metadata while
+# PKG_VERSION stays at the workspace version and PKG_RELEASE bumps
+# for opkg/apk upgrades.
+CONCORD_VERSION:=0.1.1+c6d556a
+CONCORD_COMMIT:=c6d556a108df6e2127832515b945c9c2cc086fa1
 PKG_VERSION:=0.1.1
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_MAINTAINER:=illusory-muse
